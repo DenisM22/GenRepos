@@ -109,3 +109,57 @@ export const autocompleteApi = {
     getSocialStatuses: () => api.get(`/autocomplete/social-statuses`),
     getLandowners: (str: string) => api.get(`/autocomplete/landowners`, {params: {str}}),
 }
+
+export const documentAiApi = {
+    transcribe: (file: File, type: "metric" | "confessional" | "revision") => {
+        const formData = new FormData()
+        formData.append("file", file)
+        formData.append("type", type)
+        return api.post<{ text: string; documentType: string }>("/document/ai/transcribe", formData, {
+            headers: {
+                "Content-Type": "multipart/form-data",
+            },
+        })
+    },
+    streamTranscribe: async (
+        file: File,
+        type: "metric" | "confessional" | "revision",
+        onChunk: (chunk: string) => void,
+        signal?: AbortSignal
+    ) => {
+        const formData = new FormData()
+        formData.append("file", file)
+        formData.append("type", type)
+
+        const response = await fetch(`${API_URL}/document/ai/stream`, {
+            method: "POST",
+            body: formData,
+            credentials: "include",
+            signal,
+            headers: {
+                Accept: "text/plain",
+            },
+        })
+
+        if (!response.ok) {
+            const errText = await response.text().catch(() => "")
+            throw new Error(errText || `Ошибка сервера: ${response.status}`)
+        }
+
+        if (!response.body) {
+            throw new Error("Поток ответа недоступен")
+        }
+
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder("utf-8")
+
+        while (true) {
+            const { value, done } = await reader.read()
+            if (done) break
+            if (value) {
+                const chunk = decoder.decode(value, { stream: true })
+                onChunk(chunk)
+            }
+        }
+    },
+}

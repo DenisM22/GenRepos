@@ -7,12 +7,13 @@ import { useParams } from "next/navigation"
 import Header from "@/components/header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {FileText, Calendar, MapPin, Church, Baby, Heart, Skull, ImageIcon} from "lucide-react"
+import {FileText, Calendar, MapPin, Church, Baby, Heart, Skull, ImageIcon, LayoutGrid, Table as TableIcon} from "lucide-react"
 import type { MetricDocument, BirthRecord, MarriageRecord, DeathRecord } from "@/app/types/models"
 import {confessionalDocumentApi, metricDocumentApi} from "@/app/api/api";
 import {AxiosError} from "axios";
 import { Button } from "@/components/ui/button"
 import { ImageGallery } from "@/components/image-gallery"
+import { MetricBookTable } from "@/components/MetricBookTable"
 
 export default function MetricDocumentPage() {
     const params = useParams()
@@ -20,6 +21,7 @@ export default function MetricDocumentPage() {
     const [document, setDocument] = useState<MetricDocument | null>(null)
     const [activeTab, setActiveTab] = useState("birth")
     const [showGallery, setShowGallery] = useState(false)
+    const [birthViewMode, setBirthViewMode] = useState<"cards" | "table">("table")
 
     const fetchDocument = async () => {
         try {
@@ -100,12 +102,85 @@ export default function MetricDocumentPage() {
                     </TabsList>
 
                     <TabsContent value="birth">
-                        <h2 className="text-2xl font-bold mb-4">Записи о рождении</h2>
-                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                            {document.birthRecords?.map((record, index) => (
-                                <BirthRecordCard key={record.id} record={record} index={index} />
-                            ))}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                            <h2 className="text-2xl font-bold">Записи о рождении</h2>
+                            <div className="flex items-center gap-1 border rounded-lg p-1 bg-muted/30 self-start sm:self-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setBirthViewMode("table")}
+                                    className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                        birthViewMode === "table"
+                                            ? "bg-background shadow-sm text-foreground"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    <TableIcon className="h-3.5 w-3.5" />
+                                    Таблица разворота книги
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setBirthViewMode("cards")}
+                                    className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                        birthViewMode === "cards"
+                                            ? "bg-background shadow-sm text-foreground"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    <LayoutGrid className="h-3.5 w-3.5" />
+                                    Карточки
+                                </button>
+                            </div>
                         </div>
+
+                        {birthViewMode === "table" ? (
+                            <MetricBookTable
+                                readOnly
+                                data={{
+                                    documentTitle: document.title || "Метрическая книга",
+                                    year: document.createdAt,
+                                    part: "Часть первая, о родившихся",
+                                    parish: document.parish?.parish,
+                                    records: (document.birthRecords || []).map((record, index) => {
+                                        const exactDate = record.birthDate?.exactDate || ""
+                                        const dateParts = exactDate.split(" ")
+                                        return {
+                                            id: record.id || index + 1,
+                                            maleNumber: record.id ? String(record.id) : "",
+                                            femaleNumber: "",
+                                            month: dateParts.length > 1 ? dateParts[1] : "",
+                                            birthDay: dateParts[0] || "",
+                                            baptismDay: "",
+                                            name: record.newbornName || "Без имени",
+                                            parents: [
+                                                record.fatherLastName
+                                                    ? `Отец: ${record.fatherLastName} ${record.fatherFirstName || ""} ${record.fatherMiddleName || ""}`
+                                                    : "",
+                                                record.motherFirstName
+                                                    ? `Мать: ${record.motherFirstName} ${record.motherMiddleName || ""}`
+                                                    : "",
+                                            ]
+                                                .filter(Boolean)
+                                                .join(", "),
+                                            godparents: [
+                                                record.godparentLastName
+                                                    ? `${record.godparentLastName} ${record.godparentFirstName || ""} ${record.godparentMiddleName || ""}`
+                                                    : "",
+                                            ]
+                                                .filter(Boolean)
+                                                .join(""),
+                                            priest: "",
+                                            witnesses: "",
+                                        }
+                                    }),
+                                }}
+                            />
+                        ) : (
+                            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                                {document.birthRecords?.map((record, index) => (
+                                    <BirthRecordCard key={record.id} record={record} index={index} />
+                                ))}
+                            </div>
+                        )}
                     </TabsContent>
 
                     <TabsContent value="marriage">

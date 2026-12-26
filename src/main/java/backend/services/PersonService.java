@@ -12,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -140,7 +142,7 @@ public class PersonService {
             personRepository.save(person);
     }
 
-    //    @CacheEvict(value = "familyTree", key = "#id")
+    @CacheEvict(value = "familyTree", key = "#id")
     @Transactional
     public void editPerson(Long id, PersonDto personDto) {
 
@@ -235,7 +237,7 @@ public class PersonService {
         personRepository.save(editedPerson);
     }
 
-    //    @CacheEvict(value = "familyTree", key = "#id")
+    @CacheEvict(value = "familyTree", key = "#id")
     @Transactional
     public void deletePerson(Long id) {
         if (!personRepository.existsById(id)) {
@@ -245,7 +247,7 @@ public class PersonService {
         personRepository.deleteById(id);
     }
 
-    //    @Cacheable(value = "familyTree", key = "#id")
+    @Cacheable(value = "familyTree", key = "#id")
     @Transactional
     public PersonFamilyTreeDto getFamilyTree(Long id) {
         Person person = personRepository.findById(id).orElseThrow(() -> new RuntimeException("Человек не найден"));

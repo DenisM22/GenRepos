@@ -1,23 +1,14 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { Calendar, Image, Link, MapPin, PaperclipIcon, Trash2 } from "lucide-react"
-import {
-    BirthRecord,
-    FamilyStatus,
-    FuzzyDate,
-    Landowner, PersonFromConfessionalDocument,
-    Place,
-    SocialStatus,
-    Uyezd,
-    Volost,
-} from "@/app/types/models"
-import { autocompleteApi } from "@/app/api/api"
+import React, {useCallback, useEffect, useState} from "react"
+import {Input} from "@/components/ui/input"
+import {Label} from "@/components/ui/label"
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
+import {Button} from "@/components/ui/button"
+import {Textarea} from "@/components/ui/textarea"
+import {Calendar, Image, Link, MapPin, PaperclipIcon, Trash2} from "lucide-react"
+import {BirthRecord, FamilyStatus, FuzzyDate, Landowner, Place, SocialStatus, Uyezd, Volost,} from "@/app/types/models"
+import {autocompleteApi} from "@/app/api/api"
 import {Checkbox} from "@/components/ui/checkbox";
 
 interface RecordFormProps {
@@ -28,17 +19,17 @@ interface RecordFormProps {
 }
 
 export function BirthRecordForm({
-                                     record,
-                                     index,
-                                     onRecordChange,
-                                     onRemoveRecord,
-                                 }: RecordFormProps) {
+                                    record,
+                                    index,
+                                    onRecordChange,
+                                    onRemoveRecord,
+                                }: RecordFormProps) {
     const [showImageInput, setShowImageInput] = useState(false)
     const [imageInputType, setImageInputType] = useState<"file" | "url">("url")
     const [imagePreview, setImagePreview] = useState<string | null>(null)
 
     const [suggestions, setSuggestions] = useState({
-        names: { firstName: [], lastName: [], middleName: [], landowners: [] },
+        names: {firstName: [], lastName: [], middleName: [], landowners: []},
     })
 
     const [uyezdy, setUyezdy] = useState<Uyezd[]>([])
@@ -112,7 +103,7 @@ export function BirthRecordForm({
 
     const handleInputChange = useCallback(async (field: keyof BirthRecord, value: string) => {
         if (field === "landowner") {
-            onRecordChange(record.idDate!, field, { landowner: value, id: undefined, place: null })
+            onRecordChange(record.idDate!, field, {landowner: value, id: undefined, place: null})
         } else {
             onRecordChange(record.idDate!, field, value)
         }
@@ -140,12 +131,12 @@ export function BirthRecordForm({
                         response = await autocompleteApi.getLandowners(value)
                         break
                 }
-                setSuggestions((prev) => ({ ...prev, [field]: response?.data || [] }));
+                setSuggestions((prev) => ({...prev, [field]: response?.data || []}));
             } catch (error) {
                 console.error(`Ошибка загрузки ${field}:`, error)
             }
         } else {
-            setSuggestions((prev) => ({ ...prev, names: { ...prev.names, [field]: [] } }))
+            setSuggestions((prev) => ({...prev, names: {...prev.names, [field]: []}}))
         }
     }, [])
 
@@ -215,7 +206,7 @@ export function BirthRecordForm({
                                     onClick={() => {
                                         onRecordChange(record.idDate!, field, suggestion);
                                         setSuggestions({
-                                            names: { firstName: [], lastName: [], middleName: [], landowners: [] },
+                                            names: {firstName: [], lastName: [], middleName: [], landowners: []},
                                         });
                                     }}
                                 >
@@ -235,15 +226,15 @@ export function BirthRecordForm({
         return (
             <div className="space-y-2">
                 <Label className="text-base flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
+                    <Calendar className="h-4 w-4"/>
                     {label}
                 </Label>
                 <Select
                     value={date?.description || ""}
-                    onValueChange={(value) => onRecordChange(record.idDate!, field, { ...date, description: value })}
+                    onValueChange={(value) => onRecordChange(record.idDate!, field, {...date, description: value})}
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder="Выберите тип даты" />
+                        <SelectValue placeholder="Выберите тип даты"/>
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="Точная дата">Точная дата</SelectItem>
@@ -258,7 +249,7 @@ export function BirthRecordForm({
                     <Input
                         type="date"
                         value={date?.exactDate || ""}
-                        onChange={(e) => onRecordChange(record.idDate!, field, { ...date, exactDate: e.target.value })}
+                        onChange={(e) => onRecordChange(record.idDate!, field, {...date, exactDate: e.target.value})}
                         className="mt-2"
                     />
                 )}
@@ -269,13 +260,16 @@ export function BirthRecordForm({
                             type="date"
                             placeholder="Начальная дата"
                             value={date.startDate || ""}
-                            onChange={(e) => onRecordChange(record.idDate!, field, { ...date, startDate: e.target.value })}
+                            onChange={(e) => onRecordChange(record.idDate!, field, {
+                                ...date,
+                                startDate: e.target.value
+                            })}
                         />
                         <Input
                             type="date"
                             placeholder="Конечная дата"
                             value={date.endDate || ""}
-                            onChange={(e) => onRecordChange(record.idDate!, field, { ...date, endDate: e.target.value })}
+                            onChange={(e) => onRecordChange(record.idDate!, field, {...date, endDate: e.target.value})}
                         />
                     </div>
                 )}
@@ -300,7 +294,8 @@ export function BirthRecordForm({
                     }}
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder={isFamily ? "Выберите семейный статус" : "Выберите социальный статус"} />
+                        <SelectValue
+                            placeholder={isFamily ? "Выберите семейный статус" : "Выберите социальный статус"}/>
                     </SelectTrigger>
                     <SelectContent>
                         {statuses.length > 0 ? (
@@ -420,7 +415,8 @@ export function BirthRecordForm({
         <div className="p-4 border rounded-lg space-y-3 mb-4">
             <div className="flex justify-between items-center">
                 <h3 className="font-medium text-lg flex items-center gap-2">
-                    <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-sm">
+                    <span
+                        className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-sm">
                         {index + 1}
                     </span>
                     <span>Запись</span>
@@ -431,7 +427,7 @@ export function BirthRecordForm({
                     onClick={() => onRemoveRecord(record.idDate!)}
                     className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                 >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4"/>
                 </Button>
             </div>
 
@@ -472,7 +468,7 @@ export function BirthRecordForm({
             {/* Поля для изображения */}
             {!showImageInput && (
                 <Button type="button" variant="outline" onClick={() => setShowImageInput(true)} className="w-full">
-                    <PaperclipIcon className="mr-2 h-4 w-4" />
+                    <PaperclipIcon className="mr-2 h-4 w-4"/>
                     Прикрепить изображение
                 </Button>
             )}
@@ -492,7 +488,7 @@ export function BirthRecordForm({
                             variant={imageInputType === "file" ? "default" : "outline"}
                             onClick={() => setImageInputType("file")}
                         >
-                            <Image className="h-4 w-4 mr-2" />
+                            <Image className="h-4 w-4 mr-2"/>
                             Файл
                         </Button>
                         <Button
@@ -500,12 +496,12 @@ export function BirthRecordForm({
                             variant={imageInputType === "url" ? "default" : "outline"}
                             onClick={() => setImageInputType("url")}
                         >
-                            <Link className="h-4 w-4 mr-2" />
+                            <Link className="h-4 w-4 mr-2"/>
                             URL
                         </Button>
                     </div>
                     {imageInputType === "file" ? (
-                        <Input type="file" accept="image/*" onChange={handleImageUpload} className="h-10 text-base" />
+                        <Input type="file" accept="image/*" onChange={handleImageUpload} className="h-10 text-base"/>
                     ) : (
                         <Input
                             type="url"

@@ -17,7 +17,7 @@ services:
     image: denism22/genrepos-frontend
     container_name: front-con
     ports:
-      - "3000:3000"
+      - "4000:3000"
     depends_on:
       - backend
 
@@ -39,7 +39,7 @@ services:
       - "9090:9090"
     volumes:
       - ./src/main/resources/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./resources:/prometheus
+      - ./src/main/resources/prometheus:/prometheus
     networks:
       monitoring:
         aliases:
@@ -59,6 +59,25 @@ services:
       monitoring:
         aliases:
           - grafana
+
+  redis:
+    image: redis:latest
+    container_name: redis-con
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./src/main/resources/redis:/data
+    command: [ "redis-server", "--appendonly", "yes" ]
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins-con
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - ./jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
 
 networks:
   monitoring:

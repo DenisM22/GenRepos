@@ -15,6 +15,7 @@ import {
     Plus,
     Save,
     Skull,
+    Sparkles,
 } from "lucide-react"
 import Header from "@/components/header"
 import {Button} from "@/components/ui/button"
@@ -29,6 +30,15 @@ import {autocompleteApi, metricDocumentApi} from "@/app/api/api";
 import {DeathRecordForm} from "@/components/DeathRecordForm";
 import {toast} from "@/components/ui/use-toast";
 import {AxiosError} from "axios";
+import {AiDocumentTranscription} from "@/components/AiDocumentTranscription"
+import {MetricTableData} from "@/app/types/metricTable"
+import {
+    convertTableRecordToBirthRecord,
+    convertTableRecordToMarriageRecord,
+    convertTableRecordToDeathRecord,
+} from "@/lib/metricParser"
+import {MetricBookTable} from "@/components/MetricBookTable"
+import {LayoutGrid, Table as TableIcon} from "lucide-react"
 
 // Шаги процесса добавления документа
 const steps = [
@@ -41,6 +51,7 @@ const steps = [
 
 export default function AddDocument() {
     const router = useRouter()
+    const [inputMode, setInputMode] = useState<"manual" | "ai">("manual")
     const [step, setStep] = useState(1)
     const [direction, setDirection] = useState(0)
 
@@ -50,6 +61,83 @@ export default function AddDocument() {
         deathRecords: [],
     })
     const [parishes, setParishes] = useState<Parish[]>([])
+    const [recordsViewMode, setRecordsViewMode] = useState<"cards" | "table">("cards")
+
+    // Перенос распознанных данных из ИИ-таблицы в форму
+    const handleTransferFromAi = (metricData: MetricTableData) => {
+        const recordType = metricData.recordType || "births"
+        let targetStep = 2
+        let count = 0
+        let recordLabel = "записей о рождении"
+
+        if (recordType === "marriages") {
+            const rawRecords =
+                metricData.marriageRecords && metricData.marriageRecords.length > 0
+                    ? metricData.marriageRecords
+                    : (metricData.records as any[]) || []
+            const converted = rawRecords.map((r) =>
+                convertTableRecordToMarriageRecord(r, metricData.year)
+            )
+            count = converted.length
+            targetStep = 3
+            recordLabel = "записей о браке"
+
+            setDocument((prev) => ({
+                ...prev,
+                title: metricData.documentTitle || prev.title || "Метрическая книга",
+                createdAt: metricData.year ? Number(metricData.year) || prev.createdAt : prev.createdAt,
+                parish: metricData.parish ? { parish: metricData.parish } : prev.parish,
+                marriageRecords: [...(prev.marriageRecords || []), ...converted],
+            }))
+        } else if (recordType === "deaths") {
+            const rawRecords =
+                metricData.deathRecords && metricData.deathRecords.length > 0
+                    ? metricData.deathRecords
+                    : (metricData.records as any[]) || []
+            const converted = rawRecords.map((r) =>
+                convertTableRecordToDeathRecord(r, metricData.year)
+            )
+            count = converted.length
+            targetStep = 4
+            recordLabel = "записей о смерти"
+
+            setDocument((prev) => ({
+                ...prev,
+                title: metricData.documentTitle || prev.title || "Метрическая книга",
+                createdAt: metricData.year ? Number(metricData.year) || prev.createdAt : prev.createdAt,
+                parish: metricData.parish ? { parish: metricData.parish } : prev.parish,
+                deathRecords: [...(prev.deathRecords || []), ...converted],
+            }))
+        } else {
+            const rawRecords =
+                metricData.birthRecords && metricData.birthRecords.length > 0
+                    ? metricData.birthRecords
+                    : metricData.records || []
+            const converted = rawRecords.map((r) =>
+                convertTableRecordToBirthRecord(r, metricData.year)
+            )
+            count = converted.length
+            targetStep = 2
+            recordLabel = "записей о рождении"
+
+            setDocument((prev) => ({
+                ...prev,
+                title: metricData.documentTitle || prev.title || "Метрическая книга",
+                createdAt: metricData.year ? Number(metricData.year) || prev.createdAt : prev.createdAt,
+                parish: metricData.parish ? { parish: metricData.parish } : prev.parish,
+                birthRecords: [...(prev.birthRecords || []), ...converted],
+            }))
+        }
+
+        setInputMode("manual")
+        setStep(targetStep)
+
+        toast({
+            title: "Данные перенесены в форму",
+            description: `Успешно перенесено ${count} ${recordLabel} в форму метрической книги!`,
+            variant: "default",
+        })
+    }
 
     // Обработчик изменения основных полей документа
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -363,14 +451,51 @@ export default function AddDocument() {
         <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
             <Header/>
             <main className="container mx-auto px-4 py-12">
-                <div className="max-w-3xl mx-auto">
+                <div className={`mx-auto transition-all duration-300 ${inputMode === "ai" || recordsViewMode === "table" ? "max-w-7xl" : "max-w-3xl"}`}>
                     <h1 className="text-4xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/70">
                         Метрическая книга
                     </h1>
-                    <p className="text-muted-foreground mb-8">Добавьте информацию о документе и связанных с ним
+                    <p className="text-muted-foreground mb-6">Добавьте информацию о документе и связанных с ним
                         людях</p>
 
-                    <div className="mb-8">
+                    {/* Выбор режима ввода */}
+                    <div className="flex items-center gap-3 mb-8 bg-muted/40 p-1.5 rounded-xl border max-w-md">
+                        <button
+                            type="button"
+                            onClick={() => setInputMode("manual")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-medium transition-all ${
+                                inputMode === "manual"
+                                    ? "bg-background text-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <FileText className="h-4 w-4" />
+                            Ручной ввод по форме
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setInputMode("ai")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-medium transition-all ${
+                                inputMode === "ai"
+                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <Sparkles className="h-4 w-4" />
+                            ИИ-распознавание
+                        </button>
+                    </div>
+
+                    {inputMode === "ai" ? (
+                        <AiDocumentTranscription
+                            documentType="metric"
+                            documentTitle="Метрическая книга"
+                            onSwitchToManual={() => setInputMode("manual")}
+                            onTransferMetricData={handleTransferFromAi}
+                        />
+                    ) : (
+                        <>
+                            <div className="mb-8">
                         <div className="flex items-center">
                             {steps.map((s, index) => (
                                 <React.Fragment key={s.id}>
@@ -479,19 +604,109 @@ export default function AddDocument() {
 
                                         {step === 2 && (
                                             <>
-                                                {/* Список записей */}
-                                                <ScrollArea className="h-[50vh] pr-4">
-                                                    {document.birthRecords.map((record, index) => (
-                                                        <BirthRecordForm
-                                                            key={record.idDate}
-                                                            record={record}
-                                                            index={index}
-                                                            onRecordChange={handleBirthRecordChange}
-                                                            onRemoveRecord={removeBirthRecord}
+                                                {/* Переключатель вида: Карточки / Историческая таблица */}
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <span className="text-sm font-medium text-muted-foreground">
+                                                        Всего записей: {document.birthRecords.length}
+                                                    </span>
+                                                    <div className="flex items-center gap-1 border rounded-lg p-1 bg-muted/30">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("cards")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "cards"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <LayoutGrid className="h-3.5 w-3.5" />
+                                                            Карточки
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("table")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "table"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <TableIcon className="h-3.5 w-3.5" />
+                                                            Таблица разворота
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {recordsViewMode === "table" ? (
+                                                    <div className="mb-4">
+                                                        <MetricBookTable
+                                                            data={{
+                                                                documentTitle: document.title || "Метрическая книга",
+                                                                year: document.createdAt,
+                                                                part: "Часть первая, о родившихся",
+                                                                parish: document.parish?.parish,
+                                                                records: document.birthRecords.map((r, idx) => ({
+                                                                    id: r.idDate || idx + 1,
+                                                                    maleNumber: "",
+                                                                    femaleNumber: "",
+                                                                    month: r.birthDate?.exactDate?.split(" ")[1] || "",
+                                                                    birthDay: r.birthDate?.exactDate?.split(" ")[0] || "",
+                                                                    baptismDay: "",
+                                                                    name: r.newbornName || "",
+                                                                    parents: [
+                                                                        r.fatherLastName
+                                                                            ? `Отец: ${r.fatherLastName} ${r.fatherFirstName || ""} ${r.fatherMiddleName || ""}`
+                                                                            : "",
+                                                                        r.motherFirstName
+                                                                            ? `Мать: ${r.motherFirstName} ${r.motherMiddleName || ""}`
+                                                                            : "",
+                                                                    ]
+                                                                        .filter(Boolean)
+                                                                        .join(", "),
+                                                                    godparents: [
+                                                                        r.godparentLastName
+                                                                            ? `${r.godparentLastName} ${r.godparentFirstName || ""} ${r.godparentMiddleName || ""}`
+                                                                            : "",
+                                                                    ]
+                                                                        .filter(Boolean)
+                                                                        .join(""),
+                                                                    priest: "",
+                                                                    witnesses: "",
+                                                                    fatherLastName: r.fatherLastName,
+                                                                    fatherFirstName: r.fatherFirstName,
+                                                                    fatherMiddleName: r.fatherMiddleName,
+                                                                    motherFirstName: r.motherFirstName,
+                                                                    motherMiddleName: r.motherMiddleName,
+                                                                })),
+                                                            }}
+                                                            onDataChange={(updated) => {
+                                                                // Обновление записей из таблицы
+                                                                const newBirthRecords = updated.records.map((r) =>
+                                                                    convertTableRecordToBirthRecord(r, document.createdAt)
+                                                                )
+                                                                setDocument((prev) => ({
+                                                                    ...prev,
+                                                                    birthRecords: newBirthRecords,
+                                                                }))
+                                                            }}
                                                         />
-                                                    ))}
-                                                </ScrollArea>
-                                                {/* Кнопки добавления записи и создания шаблона */}
+                                                    </div>
+                                                ) : (
+                                                    /* Список карточек записей */
+                                                    <ScrollArea className="h-[50vh] pr-4">
+                                                        {document.birthRecords.map((record, index) => (
+                                                            <BirthRecordForm
+                                                                key={record.idDate}
+                                                                record={record}
+                                                                index={index}
+                                                                onRecordChange={handleBirthRecordChange}
+                                                                onRemoveRecord={removeBirthRecord}
+                                                            />
+                                                        ))}
+                                                    </ScrollArea>
+                                                )}
+
+                                                {/* Кнопки добавления записи */}
                                                 <div className="flex gap-4 mt-4">
                                                     <Button onClick={addBirthRecord}
                                                             className="flex-1 h-12 text-base">
@@ -503,18 +718,94 @@ export default function AddDocument() {
 
                                         {step === 3 && (
                                             <>
-                                                {/* Список записей */}
-                                                <ScrollArea className="h-[50vh] pr-4">
-                                                    {document.marriageRecords.map((record, index) => (
-                                                        <MarriageRecordForm
-                                                            key={record.idDate}
-                                                            record={record}
-                                                            index={index}
-                                                            onRecordChange={handleMarriageRecordChange}
-                                                            onRemoveRecord={removeMarriageRecord}
+                                                {/* Переключатель вида: Карточки / Историческая таблица */}
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <span className="text-sm font-medium text-muted-foreground">
+                                                        Всего записей о браке: {document.marriageRecords.length}
+                                                    </span>
+                                                    <div className="flex items-center gap-1 border rounded-lg p-1 bg-muted/30">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("cards")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "cards"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <LayoutGrid className="h-3.5 w-3.5" />
+                                                            Карточки
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("table")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "table"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <TableIcon className="h-3.5 w-3.5" />
+                                                            Таблица разворота
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {recordsViewMode === "table" ? (
+                                                    <div className="mb-4">
+                                                        <MetricBookTable
+                                                            data={{
+                                                                recordType: "marriages",
+                                                                documentTitle: document.title || "Метрическая книга",
+                                                                year: document.createdAt,
+                                                                part: "Часть вторая, о бракосочетавшихся",
+                                                                parish: document.parish?.parish,
+                                                                marriageRecords: document.marriageRecords.map((r, idx) => ({
+                                                                    id: r.idDate || idx + 1,
+                                                                    marriageNumber: String(idx + 1),
+                                                                    month: r.marriageDate?.exactDate?.split(" ")[1] || "",
+                                                                    marriageDay: r.marriageDate?.exactDate?.split(" ")[0] || "",
+                                                                    groomInfo: [r.groomLastName, r.groomFirstName, r.groomMiddleName].filter(Boolean).join(" "),
+                                                                    groomLastName: r.groomLastName,
+                                                                    groomFirstName: r.groomFirstName,
+                                                                    groomMiddleName: r.groomMiddleName,
+                                                                    groomAge: r.groomAge ? String(r.groomAge) : "",
+                                                                    brideInfo: [r.brideLastName, r.brideFirstName, r.brideMiddleName].filter(Boolean).join(" "),
+                                                                    brideLastName: r.brideLastName,
+                                                                    brideFirstName: r.brideFirstName,
+                                                                    brideMiddleName: r.brideMiddleName,
+                                                                    brideAge: r.brideAge ? String(r.brideAge) : "",
+                                                                    priest: "",
+                                                                    guarantors: r.guarantorRole || "",
+                                                                    witnesses: "",
+                                                                })),
+                                                            }}
+                                                            onDataChange={(updated) => {
+                                                                const records = updated.marriageRecords || []
+                                                                const newMarriageRecords = records.map((r) =>
+                                                                    convertTableRecordToMarriageRecord(r, document.createdAt)
+                                                                )
+                                                                setDocument((prev) => ({
+                                                                    ...prev,
+                                                                    marriageRecords: newMarriageRecords,
+                                                                }))
+                                                            }}
                                                         />
-                                                    ))}
-                                                </ScrollArea>
+                                                    </div>
+                                                ) : (
+                                                    /* Список записей */
+                                                    <ScrollArea className="h-[50vh] pr-4">
+                                                        {document.marriageRecords.map((record, index) => (
+                                                            <MarriageRecordForm
+                                                                key={record.idDate}
+                                                                record={record}
+                                                                index={index}
+                                                                onRecordChange={handleMarriageRecordChange}
+                                                                onRemoveRecord={removeMarriageRecord}
+                                                            />
+                                                        ))}
+                                                    </ScrollArea>
+                                                )}
                                                 {/* Кнопки добавления записи и создания шаблона */}
                                                 <div className="flex gap-4 mt-4">
                                                     <Button onClick={addMarriageRecord}
@@ -527,18 +818,93 @@ export default function AddDocument() {
 
                                         {step === 4 && (
                                             <>
-                                                {/* Список записей */}
-                                                <ScrollArea className="h-[50vh] pr-4">
-                                                    {document.deathRecords.map((record, index) => (
-                                                        <DeathRecordForm
-                                                            key={record.idDate}
-                                                            record={record}
-                                                            index={index}
-                                                            onRecordChange={handleDeathRecordChange}
-                                                            onRemoveRecord={removeDeathRecord}
+                                                {/* Переключатель вида: Карточки / Историческая таблица */}
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <span className="text-sm font-medium text-muted-foreground">
+                                                        Всего записей о смерти: {document.deathRecords.length}
+                                                    </span>
+                                                    <div className="flex items-center gap-1 border rounded-lg p-1 bg-muted/30">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("cards")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "cards"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <LayoutGrid className="h-3.5 w-3.5" />
+                                                            Карточки
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setRecordsViewMode("table")}
+                                                            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${
+                                                                recordsViewMode === "table"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            }`}
+                                                        >
+                                                            <TableIcon className="h-3.5 w-3.5" />
+                                                            Таблица разворота
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {recordsViewMode === "table" ? (
+                                                    <div className="mb-4">
+                                                        <MetricBookTable
+                                                            data={{
+                                                                recordType: "deaths",
+                                                                documentTitle: document.title || "Метрическая книга",
+                                                                year: document.createdAt,
+                                                                part: "Часть третья, о умерших",
+                                                                parish: document.parish?.parish,
+                                                                deathRecords: document.deathRecords.map((r, idx) => ({
+                                                                    id: r.idDate || idx + 1,
+                                                                    maleNumber: r.gender === "FEMALE" ? "" : String(idx + 1),
+                                                                    femaleNumber: r.gender === "FEMALE" ? String(idx + 1) : "",
+                                                                    month: r.deathDate?.exactDate?.split(" ")[1] || "",
+                                                                    deathDay: r.deathDate?.exactDate?.split(" ")[0] || "",
+                                                                    burialDay: "",
+                                                                    deceasedInfo: [r.lastName, r.firstName, r.middleName].filter(Boolean).join(" "),
+                                                                    lastName: r.lastName,
+                                                                    firstName: r.firstName,
+                                                                    middleName: r.middleName,
+                                                                    age: r.age ? String(r.age) : "",
+                                                                    deathCause: r.deathCause || "",
+                                                                    confessorPriest: "",
+                                                                    burialPriest: "",
+                                                                    burialPlace: r.burialPlace?.place || "",
+                                                                    witnesses: "",
+                                                                })),
+                                                            }}
+                                                            onDataChange={(updated) => {
+                                                                const records = updated.deathRecords || []
+                                                                const newDeathRecords = records.map((r) =>
+                                                                    convertTableRecordToDeathRecord(r, document.createdAt)
+                                                                )
+                                                                setDocument((prev) => ({
+                                                                    ...prev,
+                                                                    deathRecords: newDeathRecords,
+                                                                }))
+                                                            }}
                                                         />
-                                                    ))}
-                                                </ScrollArea>
+                                                    </div>
+                                                ) : (
+                                                    /* Список записей */
+                                                    <ScrollArea className="h-[50vh] pr-4">
+                                                        {document.deathRecords.map((record, index) => (
+                                                            <DeathRecordForm
+                                                                key={record.idDate}
+                                                                record={record}
+                                                                index={index}
+                                                                onRecordChange={handleDeathRecordChange}
+                                                                onRemoveRecord={removeDeathRecord}
+                                                            />
+                                                        ))}
+                                                    </ScrollArea>
+                                                )}
                                                 {/* Кнопки добавления записи и создания шаблона */}
                                                 <div className="flex gap-4 mt-4">
                                                     <Button onClick={addDeathRecord}
@@ -711,6 +1077,8 @@ export default function AddDocument() {
                             </motion.div>
                         </AnimatePresence>
                     </div>
+                        </>
+                    )}
                 </div>
             </main>
         </div>

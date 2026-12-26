@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/person/get-all", "/person/get/*", "/document/confessional/get-all",
                                 "/document/confessional/get/*", "/document/metric/get-all", "/document/metric/get/*",
-                                "/document/revision/get-all", "/document/revision/get/*", "/user/register",
+                                "/document/revision/get-all", "/document/revision/get/*", "/document/ai/**", "/user/register",
                                 "/actuator/*", "/metrics/*").permitAll()
                         .anyRequest().authenticated()
                 )

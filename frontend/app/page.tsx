@@ -37,7 +37,7 @@ export default function Home() {
             <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1/2 h-full hidden lg:block">
               <div className="absolute inset-0 bg-gradient-to-l from-transparent to-background z-10"></div>
               <Image
-                  src="tree-main.png"
+                  src="/tree-main.png"
                   alt="Генеалогическое древо"
                   width={800}
                   height={800}

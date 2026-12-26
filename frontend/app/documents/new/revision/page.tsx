@@ -3,7 +3,7 @@
 import React, {useCallback, useEffect, useState} from "react"
 import {useRouter} from "next/navigation"
 import {AnimatePresence, motion} from "framer-motion"
-import {Calendar, Check, ChevronLeft, ChevronRight, FileText, MapPin, Plus, Save, Users, X,} from "lucide-react"
+import {Calendar, Check, ChevronLeft, ChevronRight, FileText, MapPin, Plus, Save, Sparkles, Users, X,} from "lucide-react"
 import Header from "@/components/header"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
@@ -25,6 +25,9 @@ import {toast} from "@/components/ui/use-toast"
 import {autocompleteApi, revisionDocumentApi} from "@/app/api/api";
 import {RevisionRecordForm} from "@/components/RevisionRecordForm";
 import {AxiosError} from "axios";
+import {AiDocumentTranscription} from "@/components/AiDocumentTranscription"
+import {RevisionTableData} from "@/app/types/revisionTable"
+import {convertRevisionRecordToPerson} from "@/lib/revisionParser"
 
 // Шаги процесса добавления документа
 const steps = [
@@ -35,6 +38,7 @@ const steps = [
 
 export default function AddDocument() {
     const router = useRouter()
+    const [inputMode, setInputMode] = useState<"manual" | "ai">("manual")
     const [step, setStep] = useState(1)
     const [direction, setDirection] = useState(0)
 
@@ -118,6 +122,33 @@ export default function AddDocument() {
             people: prev.people.filter((record) => record.idDate !== idDate),
         }))
     }, [])
+
+    // Перенос данных из ИИ-распознавания в форму ревизской сказки
+    const handleTransferRevisionData = (data: RevisionTableData) => {
+        const documentYear = typeof data.year === "number" ? data.year : parseInt(String(data.year), 10) || 1858
+
+        const newPeople: PersonFromRevisionDocument[] = data.records.map((r, idx) =>
+            convertRevisionRecordToPerson(r, documentYear, idx + 1)
+        )
+
+        setDocument((prev) => ({
+            ...prev,
+            title: data.documentTitle || prev.title || "Ревизская сказка",
+            createdAt: data.year ? String(data.year) : prev.createdAt,
+            uyezd: data.uyezd ? { uyezd: data.uyezd } : prev.uyezd,
+            volost: data.volost ? { volost: data.volost } : prev.volost,
+            place: data.place ? { place: data.place } : prev.place,
+            people: newPeople.length > 0 ? newPeople : prev.people,
+        }))
+
+        setInputMode("manual")
+        setStep(2)
+
+        toast({
+            title: "Данные перенесены в форму",
+            description: `Перенесено ${newPeople.length} персон(ы). Проверьте список записей на Шаге 2.`,
+        })
+    }
 
     // Переход к следующему шагу
     const nextStep = () => {
@@ -408,14 +439,51 @@ export default function AddDocument() {
         <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
             <Header/>
             <main className="container mx-auto px-4 py-12">
-                <div className="max-w-3xl mx-auto">
+                <div className={`mx-auto transition-all duration-300 ${inputMode === "ai" ? "max-w-7xl" : "max-w-3xl"}`}>
                     <h1 className="text-4xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/70">
                         Ревизская сказка
                     </h1>
-                    <p className="text-muted-foreground mb-8">Добавьте информацию о документе и связанных с ним
+                    <p className="text-muted-foreground mb-6">Добавьте информацию о документе и связанных с ним
                         людях</p>
 
-                    <div className="mb-8">
+                    {/* Выбор режима ввода */}
+                    <div className="flex items-center gap-3 mb-8 bg-muted/40 p-1.5 rounded-xl border max-w-md">
+                        <button
+                            type="button"
+                            onClick={() => setInputMode("manual")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-medium transition-all ${
+                                inputMode === "manual"
+                                    ? "bg-background text-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <FileText className="h-4 w-4" />
+                            Ручной ввод по форме
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setInputMode("ai")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-medium transition-all ${
+                                inputMode === "ai"
+                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <Sparkles className="h-4 w-4" />
+                            ИИ-распознавание
+                        </button>
+                    </div>
+
+                    {inputMode === "ai" ? (
+                        <AiDocumentTranscription
+                            documentType="revision"
+                            documentTitle="Ревизская сказка"
+                            onSwitchToManual={() => setInputMode("manual")}
+                            onTransferRevisionData={handleTransferRevisionData}
+                        />
+                    ) : (
+                        <>
+                            <div className="mb-8">
                         <div className="flex items-center">
                             {steps.map((s, index) => (
                                 <React.Fragment key={s.id}>
@@ -704,6 +772,8 @@ export default function AddDocument() {
                             </motion.div>
                         </AnimatePresence>
                     </div>
+                        </>
+                    )}
                 </div>
             </main>
         </div>

@@ -11,5 +11,4 @@ public interface MiddleNameRepository extends JpaRepository<MiddleName, String> 
 
     List<MiddleName> findAllByMiddleNameStartingWithIgnoreCase(String str);
 
-
 }
